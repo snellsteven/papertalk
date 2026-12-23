@@ -6,7 +6,7 @@
 //                         so Claude, in the chat beside the editor, knows what "this" means
 //   POST /api/render      render the film to out/<film>.mp4;  GET /api/render: its progress
 //   POST /api/chat        one message to Claude (agent.ts), streamed back as newline-delimited JSON events
-//   GET  /api/chat/status whether a key is set;  POST /api/chat/stop;  POST /api/chat/revert {turnId}
+//   GET  /api/chat/status how the chat reaches Claude (API key, subscription or none);  POST /api/chat/stop;  POST /api/chat/revert {turnId}
 //
 // Files changed on disk by anyone else (Claude, a text editor) are pushed to the page as "project:changed",
 // instead of Vite's own reload, so the playhead and selection survive.
@@ -18,7 +18,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MODEL, apiKey, chat, revert, stop } from './agent.ts';
+import { MODEL, auth, chat, revert, stop } from './agent.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -101,7 +101,8 @@ function editorApi(): Plugin {
             return send(200, { ok: true });
           }
           if (req.url === '/api/chat/status' && req.method === 'GET') {
-            return send(200, { ready: !!apiKey(ROOT), model: MODEL });
+            const how = auth(ROOT);
+            return send(200, { ready: how.mode !== 'none', auth: how.mode, model: MODEL });
           }
           if (req.url === '/api/chat' && req.method === 'POST') {
             const b = (await body(req)) as { message?: string; context?: unknown; sessionId?: string };

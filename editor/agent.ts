@@ -8,10 +8,16 @@
 // typecheck and still renders; no web tools. Before Claude changes a file, its old content is kept, so every
 // turn can be reverted from the chat.
 //
-// Credentials: ANTHROPIC_API_KEY, from the environment or the repo's .env (git-ignored). Without one the chat
-// says so and runs nothing: it never falls back to another login.
+// Credentials, in order:
+//   1. ANTHROPIC_API_KEY, from the environment or the repo's .env (git-ignored): billed per use on the Console.
+//   2. Otherwise the Claude Code installed on this computer, with its own login (your Claude subscription).
+//      This runs your own Claude Code, for your own use on your own machine. It is NOT for the product you sell:
+//      Anthropic's Agent SDK docs say third-party developers may not offer claude.ai login or its rate limits
+//      in their products unless approved. Customers of a hosted editor must use API keys (option 1).
 import { query, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 export const MODEL = 'claude-opus-5-5';
@@ -32,6 +38,21 @@ export function apiKey(root: string): string | null {
     if (m) return m[1];
   }
   return null;
+}
+
+/** the `claude` command installed on this computer, if any */
+export function claudeBin(): string | null {
+  const found = spawnSync('which', ['claude'], { encoding: 'utf8' }).stdout?.trim();
+  if (found && fs.existsSync(found)) return found;
+  const local = path.join(os.homedir(), '.local', 'bin', 'claude');
+  return fs.existsSync(local) ? local : null;
+}
+
+/** how the chat will reach Claude: an API key, the local Claude Code login (subscription), or not at all */
+export function auth(root: string): { mode: 'api-key' | 'subscription' | 'none'; bin: string | null } {
+  if (apiKey(root)) return { mode: 'api-key', bin: claudeBin() };
+  const bin = claudeBin();
+  return { mode: bin ? 'subscription' : 'none', bin };
 }
 
 const inside = (root: string, p: string) => {
@@ -100,8 +121,9 @@ export async function chat(opts: {
 }) {
   const { root, filmDir, film, message, context, sessionId, send } = opts;
   const key = apiKey(root);
-  if (!key) {
-    send({ type: 'error', code: 'no_key', message: 'No ANTHROPIC_API_KEY. Add it to the .env file in the papertalk folder (see editor/README.md).' });
+  const how = auth(root);
+  if (how.mode === 'none') {
+    send({ type: 'error', code: 'no_auth', message: 'Claude Code is not installed here and no ANTHROPIC_API_KEY is set. Install Claude Code and log in with `claude`, or add a key to .env.' });
     return;
   }
   if (running) {
@@ -130,7 +152,15 @@ export async function chat(opts: {
     systemPrompt: { type: 'preset', preset: 'claude_code', append: director(film, relFilm) },
     disallowedTools: ['WebFetch', 'WebSearch'],
     permissionMode: 'default',
-    env: { ...(process.env as Record<string, string>), ANTHROPIC_API_KEY: key },
+    // with a key: that key. Without one: no key at all, so Claude Code uses its own login (the subscription)
+    env: (() => {
+      const env = { ...(process.env as Record<string, string>) };
+      delete env.ANTHROPIC_API_KEY;
+      delete env.ANTHROPIC_AUTH_TOKEN;
+      if (key) env.ANTHROPIC_API_KEY = key;
+      return env;
+    })(),
+    ...(how.bin ? { pathToClaudeCodeExecutable: how.bin } : {}),
     ...(sessionId ? { resume: sessionId } : {}),
     // The guard runs twice on purpose. The hook sees every tool call, including the read-only ones Claude Code
     // approves without asking; canUseTool covers the calls that do ask. The hook also snapshots a file before
@@ -160,7 +190,7 @@ export async function chat(opts: {
   const prompt = `[Editor]\n${JSON.stringify(context, null, 2)}\n\n[Director]\n${message}`;
   try {
     for await (const m of query({ prompt, options }) as AsyncIterable<SDKMessage>) {
-      if (m.type === 'system' && m.subtype === 'init') send({ type: 'session', sessionId: m.session_id });
+      if (m.type === 'system' && m.subtype === 'init') send({ type: 'session', sessionId: m.session_id, auth: how.mode, apiKeySource: m.apiKeySource });
       else if (m.type === 'stream_event') {
         const e = m.event;
         if (m.parent_tool_use_id === null && e.type === 'content_block_delta' && e.delta.type === 'text_delta') send({ type: 'text', text: e.delta.text });

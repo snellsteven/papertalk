@@ -21,7 +21,7 @@ export const Chat: React.FC<Props> = ({ context, contextLabel }) => {
   const [sessionId, setSessionId] = useState<string | undefined>(() => localStorage.getItem(LS('session')) || undefined);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<{ ready: boolean; model?: string } | null>(null);
+  const [status, setStatus] = useState<{ ready: boolean; auth?: 'api-key' | 'subscription' | 'none'; model?: string } | null>(null);
   const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -80,7 +80,7 @@ export const Chat: React.FC<Props> = ({ context, contextLabel }) => {
           }
           if (e.type === 'error') {
             patchLast(() => ({ done: true, ok: false, error: e.message }));
-            if (e.code === 'no_key') setStatus({ ready: false });
+            if (e.code === 'no_auth') setStatus({ ready: false, auth: 'none' });
           }
         }
       }
@@ -107,17 +107,19 @@ export const Chat: React.FC<Props> = ({ context, contextLabel }) => {
   return (
     <div className="chat">
       <div className="chat-head">
-        <span className="dim">{status?.model ?? 'Claude'}</span>
+        <span className="dim">
+          {status?.model ?? 'Claude'}
+          {status?.auth === 'subscription' && ' · your Claude subscription'}
+          {status?.auth === 'api-key' && ' · API key'}
+        </span>
         <button className="link" onClick={newChat} disabled={busy}>New chat</button>
       </div>
 
       <div className="chat-list" ref={list}>
         {status && !status.ready && (
           <div className="chat-setup">
-            <strong>Add your API key to talk to Claude here</strong>
-            <p>Put this line in the <code>.env</code> file in the papertalk folder (it is git-ignored), then send a message. No restart needed.</p>
-            <pre>ANTHROPIC_API_KEY=sk-ant-...</pre>
-            <p className="dim">Keys come from the Claude Console (console.anthropic.com), billed per use, separate from a Claude subscription.</p>
+            <strong>Claude Code isn't set up on this computer</strong>
+            <p>Install Claude Code and log in once by running <code>claude</code> in a terminal, then send a message here.</p>
           </div>
         )}
         {msgs.length === 0 && status?.ready && (
@@ -153,7 +155,7 @@ export const Chat: React.FC<Props> = ({ context, contextLabel }) => {
                   )}
                 </div>
               )}
-              {m.done && m.cost !== undefined && <div className="dim cost">${m.cost.toFixed(3)}</div>}
+              {m.done && m.cost !== undefined && status?.auth === 'api-key' && <div className="dim cost">${m.cost.toFixed(3)}</div>}
             </div>
           ),
         )}

@@ -38,14 +38,18 @@ working in this repo. Every message carries what is selected and where the playh
 or "start the storm here" needs no explaining. Changes appear in the player as Claude saves them; each reply
 lists the files it changed, with a **Revert** button.
 
-Set up once: put your key in `.env` in the papertalk folder (git-ignored), no restart needed:
+How it reaches Claude:
 
-```
-ANTHROPIC_API_KEY=sk-ant-...
-```
+- **Your Claude subscription (default, personal use).** With no key set, the chat runs the Claude Code installed
+  on this computer with its own login: log in once by running `claude` in a terminal. This is for your own use
+  on your own machine only. Anthropic's Agent SDK docs: "Unless previously approved, Anthropic does not allow
+  third party developers to offer claude.ai login or rate limits for their products, including agents built on
+  the Claude Agent SDK." So it must not be how customers of a product reach Claude.
+- **An API key (the product path).** Put `ANTHROPIC_API_KEY=sk-ant-...` in `.env` in the papertalk folder
+  (git-ignored); no restart needed. The key wins over the login when both exist. Billed per use on the Claude
+  Console, and each reply shows its cost.
 
-Keys come from the Claude Console and are billed per use, separately from a Claude subscription. Each reply
-shows what it cost. Without a key the chat says so and runs nothing.
+The chat panel's header says which one is in use.
 
 What the chat may do (`editor/agent.ts`, `guard()`): read files in this repo except `.env` files; change files
 only inside `films/`; run only `npx tsc ...` and `npx remotion still ...`; no web tools, no git. The guard runs
