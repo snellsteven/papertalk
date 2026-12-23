@@ -16,6 +16,7 @@
 //      in their products unless approved. Customers of a hosted editor must use API keys (option 1).
 import { query, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { spawnSync } from 'node:child_process';
+import { createTwoFilesPatch, diffLines } from 'diff';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -192,35 +193,85 @@ export async function chat(opts: {
     for await (const m of query({ prompt, options }) as AsyncIterable<SDKMessage>) {
       if (m.type === 'system' && m.subtype === 'init') send({ type: 'session', sessionId: m.session_id, auth: how.mode, apiKeySource: m.apiKeySource });
       else if (m.type === 'stream_event') {
+        if (m.parent_tool_use_id !== null) continue;
         const e = m.event;
-        if (m.parent_tool_use_id === null && e.type === 'content_block_delta' && e.delta.type === 'text_delta') send({ type: 'text', text: e.delta.text });
-        if (m.parent_tool_use_id === null && e.type === 'content_block_start' && e.content_block.type === 'text') send({ type: 'text', text: '\n\n' });
+        if (e.type === 'content_block_start' && e.content_block.type === 'text') send({ type: 'text_start' });
+        if (e.type === 'content_block_delta' && e.delta.type === 'text_delta') send({ type: 'text', text: e.delta.text });
       } else if (m.type === 'assistant' && m.parent_tool_use_id === null) {
         for (const b of m.message.content) {
           if (b.type !== 'tool_use') continue;
-          const i = b.input as Record<string, unknown>;
-          const detail = (i.file_path as string) ?? (i.command as string) ?? (i.pattern as string) ?? '';
-          send({ type: 'tool', name: b.name, detail: detail ? path.relative(root, path.resolve(root, detail)) || detail : '' });
+          send({ type: 'tool', id: b.id, name: b.name, ...describeTool(root, b.name, b.input as Record<string, unknown>) });
+        }
+      } else if (m.type === 'user' && m.parent_tool_use_id === null && Array.isArray(m.message.content)) {
+        // tool results: whether each call worked
+        for (const b of m.message.content as Array<{ type: string; tool_use_id?: string; is_error?: boolean; content?: unknown }>) {
+          if (b.type !== 'tool_result' || !b.tool_use_id) continue;
+          const text = typeof b.content === 'string' ? b.content : Array.isArray(b.content) ? b.content.map((c: { text?: string }) => c.text ?? '').join('') : '';
+          send({ type: 'tool_result', id: b.tool_use_id, ok: !b.is_error, error: b.is_error ? text.slice(0, 400) : undefined });
         }
       } else if (m.type === 'result') {
-        const changed = [...turn.files.keys()].map((f) => path.relative(root, f));
-        send({ type: 'files', turnId: turn.id, files: changed });
+        send({ type: 'files', turnId: turn.id, files: fileChanges(root, turn) });
         send({
           type: 'done',
           sessionId: m.session_id,
           ok: m.subtype === 'success' && !m.is_error,
           costUsd: m.total_cost_usd,
+          durationMs: m.duration_ms,
           error: m.subtype === 'success' ? undefined : m.subtype,
         });
       }
     }
   } catch (e) {
     const aborted = abort.signal.aborted;
-    send({ type: 'files', turnId: turn.id, files: [...turn.files.keys()].map((f) => path.relative(root, f)) });
-    send({ type: aborted ? 'done' : 'error', ok: false, message: aborted ? 'Stopped.' : String((e as Error).message ?? e) });
+    send({ type: 'files', turnId: turn.id, files: fileChanges(root, turn) });
+    send({ type: aborted ? 'done' : 'error', ok: false, stopped: aborted, message: aborted ? undefined : String((e as Error).message ?? e) });
   } finally {
     running = null;
   }
+}
+
+/** What a tool call is, in the words the chat shows: a kind (for the icon and the group summary) and a label */
+function describeTool(root: string, name: string, i: Record<string, unknown>) {
+  const rel = (p: unknown) => (typeof p === 'string' ? path.relative(root, path.resolve(root, p)) || p : '');
+  const short = (p: unknown) => (typeof p === 'string' ? path.basename(p) : '');
+  switch (name) {
+    case 'Read':
+      return { kind: 'read', label: `Read ${short(i.file_path)}`, detail: rel(i.file_path) };
+    case 'Edit':
+    case 'MultiEdit':
+      return { kind: 'edit', label: `Edited ${short(i.file_path)}`, detail: rel(i.file_path) };
+    case 'Write':
+      return { kind: 'edit', label: `Wrote ${short(i.file_path)}`, detail: rel(i.file_path) };
+    case 'Glob':
+      return { kind: 'search', label: `Found files ${String(i.pattern ?? '')}`, detail: String(i.pattern ?? '') };
+    case 'Grep':
+      return { kind: 'search', label: `Searched for "${String(i.pattern ?? '')}"`, detail: rel(i.path) || String(i.pattern ?? '') };
+    case 'Bash': {
+      const cmd = String(i.command ?? '');
+      const label = /^npx tsc\b/.test(cmd) ? 'Typechecked the code' : /^npx remotion still\b/.test(cmd) ? 'Rendered a still' : `Ran ${cmd.slice(0, 60)}`;
+      return { kind: 'command', label, detail: cmd };
+    }
+    case 'TodoWrite':
+      return { kind: 'plan', label: 'Updated the plan', detail: '' };
+    default:
+      return { kind: 'other', label: name, detail: '' };
+  }
+}
+
+/** each file the turn changed: lines added and removed, and a unified patch for the inline diff */
+function fileChanges(root: string, turn: Turn) {
+  return [...turn.files].map(([abs, before]) => {
+    const after = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : '';
+    let added = 0;
+    let removed = 0;
+    for (const part of diffLines(before ?? '', after)) {
+      if (part.added) added += part.count ?? 0;
+      if (part.removed) removed += part.count ?? 0;
+    }
+    const rel = path.relative(root, abs);
+    const patch = createTwoFilesPatch(rel, rel, before ?? '', after, '', '', { context: 2 });
+    return { path: rel, added, removed, created: before === null, patch: patch.length > 40000 ? patch.slice(0, 40000) + '\n… (diff cut)' : patch };
+  });
 }
 
 export function stop() {

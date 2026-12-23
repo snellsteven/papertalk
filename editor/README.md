@@ -64,7 +64,10 @@ editor/
   src/Timeline.tsx    ruler, scenes track, beats track, drags with a draft and one commit
   src/Inspector.tsx   settings of what is selected
   src/App.tsx         player, undo, saving, the selection file, keys, render
-  src/Chat.tsx        the chat panel: streaming replies, tool lines, changed files, revert
+  src/chat/           the chat panel, its UX modelled on T3 Code's chat (MIT): streamed markdown, grouped work
+                      log folding into "Worked for 41s", changed-files card with diffs and Revert, queue,
+                      Stop/Esc, @ mentions of scenes and beats, prompt history, jump to latest
+  src/vendor/t3code/  markdownStreamBlocks.ts, copied unchanged from T3 Code with its MIT licence
   agent.ts            the chat's backend: one Agent SDK turn per message, the guard, per-turn file snapshots
 ```
 

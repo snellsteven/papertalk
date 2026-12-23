@@ -11,7 +11,8 @@ import { T as FILM_T } from '@film/timing';
 import { Project, Sel, describe } from './model';
 import { Timeline } from './Timeline';
 import { Inspector } from './Inspector';
-import { Chat } from './Chat';
+import { Chat } from './chat/Chat';
+import type { Mention } from './chat/Composer';
 
 type Loaded = { name: string; dir: string; voice: Record<string, boolean> };
 type Status = 'saved' | 'saving' | 'error' | 'synced';
@@ -250,6 +251,14 @@ export const App: React.FC = () => {
     .filter(Boolean)
     .join(' · ');
 
+  // @ in the chat: every scene and every beat
+  const mentions: Mention[] = project
+    ? project.film.scenes.flatMap((id) => [
+        { insert: `@${id}`, label: id, hint: 'scene' },
+        ...Object.keys((project.cues[id] as { cues: Record<string, unknown> })?.cues ?? {}).map((cue) => ({ insert: `@${id}/"${cue}"`, label: `${id} · ${cue}`, hint: 'beat' })),
+      ])
+    : [];
+
   if (!project || !meta || !film) return <div className="loading">Loading the film…</div>;
   const T = film.timing;
   const fps = T?.FPS ?? 30;
@@ -330,7 +339,7 @@ export const App: React.FC = () => {
             <Inspector project={project} sel={sel} voice={meta.voice} sceneTime={playing ? null : sceneTime} onApply={apply} onSelect={setSel} onSeekScene={seekScene} />
           </div>
           <div className="tab-body chat-tab" style={{ display: tab === 'chat' ? 'flex' : 'none' }}>
-            <Chat context={chatContext} contextLabel={contextLabel} />
+            <Chat context={chatContext} contextLabel={contextLabel} mentions={mentions} />
           </div>
         </aside>
       </main>
