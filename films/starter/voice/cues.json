@@ -1,6 +1,26 @@
 {
   "_about": "Silent starter: no voice clips yet. dur = seconds of each scene, cues = beat times in seconds. Record a voice later and replace these with word timestamps (docs/film.md, step 4).",
-  "s01": { "dur": 4.2, "cues": { "hi": 0.2, "title": 1.6 } },
-  "s02": { "dur": 9.0, "cues": { "the sea": 0.3, "make it night": 2.6, "a storm": 4.9, "stop": 7.3 } },
-  "s03": { "dur": 6.0, "cues": { "panels": 0.0, "end card": 3.4 } }
+  "s01": {
+    "dur": 4.2,
+    "cues": {
+      "hi": 0.2,
+      "title": 1.6
+    }
+  },
+  "s02": {
+    "dur": 9,
+    "cues": {
+      "the sea": 0.3,
+      "make it night": 2.6,
+      "a storm": 4.9,
+      "stop": 7.3
+    }
+  },
+  "s03": {
+    "dur": 6,
+    "cues": {
+      "panels": 0,
+      "end card": 3.4
+    }
+  }
 }

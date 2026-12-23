@@ -51,7 +51,14 @@ const makeCanvas = () => {
 export function makeFilm({ scenes, timing }: { scenes: Record<string, SceneDef>; timing: Timing }) {
   const { IDS, FPS, STARTS, FILM_FRAMES, sceneSec, sceneFrames } = timing;
   for (const id of IDS) if (!scenes[id]) throw new Error(`film.json lists scene "${id}", but there is no scene code for it`);
-  const PICKS: Pick[] = ((getInputProps() as { picks?: Pick[] }).picks ?? [[IDS[0], 0]]) as Pick[];
+  // getInputProps is for CLI renders; in the editor's Player there are no input props
+  let inputProps: { picks?: Pick[] } = {};
+  try {
+    inputProps = getInputProps() as { picks?: Pick[] };
+  } catch {
+    inputProps = {};
+  }
+  const PICKS: Pick[] = (inputProps.picks ?? [[IDS[0], 0]]) as Pick[];
   const XF = timing.crossfade;
   const END_FADE = timing.endFade;
 

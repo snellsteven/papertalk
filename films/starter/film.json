@@ -1,10 +1,37 @@
 {
   "fps": 30,
   "breath": 0.4,
-  "scenes": ["s01", "s02", "s03"],
-  "lead": { "s01": 0.3 },
-  "tail": { "s03": 1.5 },
+  "scenes": [
+    "s01",
+    "s02",
+    "s03"
+  ],
+  "lead": {
+    "s01": 0.3
+  },
+  "tail": {
+    "s03": 1.5
+  },
   "crossfade": 12,
   "endFade": 15,
-  "grain": 0.6
+  "grain": 0.6,
+  "params": {
+    "s01": {
+      "greeting": "hi.",
+      "title": "Made in code"
+    },
+    "s02": {
+      "line1": "the sea.",
+      "line2": "make it night.",
+      "line3": "a storm.",
+      "line4": "stop.",
+      "waveSpeed": 1,
+      "lightning": true
+    },
+    "s03": {
+      "panels": 14,
+      "endCard": "this edit is code.",
+      "credit": "starter film · papertalk engine · Remotion"
+    }
+  }
 }

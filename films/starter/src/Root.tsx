@@ -3,4 +3,4 @@ import { makeFilm } from 'papertalk/kit/3d';
 import { SCENES } from './scenes';
 import { T } from './timing';
 
-export const { Root } = makeFilm({ scenes: SCENES, timing: T });
+export const { Root } = makeFilm({ scenes: SCENES, timing: T.current() });

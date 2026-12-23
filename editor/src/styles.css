@@ -1,0 +1,79 @@
+:root {
+  --bg: #0e0f11; --panel: #16181b; --panel2: #1d2024; --line: #2a2e33; --text: #e8e4dc; --dim: #8b8f96;
+  --accent: #d97757; --gold: #d4a84b; --ok: #6fbf73; --bad: #e06c6c;
+  font: 13px/1.4 Inter, system-ui, -apple-system, sans-serif; color: var(--text); background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: #444a52; }
+button:disabled { opacity: 0.4; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #1a0f0a; font-weight: 600; }
+button.danger { color: var(--bad); }
+button.link { background: none; border: none; padding: 0; color: var(--accent); }
+input[type='text'], input[type='number'] { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+input:focus { outline: 1px solid var(--accent); }
+.dim { color: var(--dim); }
+.loading { padding: 40px; color: var(--dim); }
+
+.app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.app > header, .app > .render-bar, .app > footer { flex: none; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header .title { display: flex; gap: 10px; align-items: baseline; }
+header .tools { display: flex; gap: 8px; align-items: center; }
+.status { font-size: 12px; color: var(--dim); min-width: 110px; text-align: right; }
+.status.error { color: var(--bad); }
+.status.synced { color: var(--gold); }
+.render-bar { padding: 5px 14px; font: 12px ui-monospace, monospace; background: #1c1a14; color: var(--gold); display: flex; gap: 12px; }
+.render-bar.ok { color: var(--ok); background: #141c15; }
+.render-bar.bad { color: var(--bad); background: #1f1414; }
+
+main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 0; }
+.viewer { padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; min-height: 0; justify-content: center; }
+.viewer > div:first-child { height: calc(100% - 30px); max-width: 100%; aspect-ratio: 16 / 9; }
+.readout { align-self: stretch; }
+.readout { display: flex; gap: 14px; font: 12px ui-monospace, monospace; }
+.scene-error { aspect-ratio: 16 / 9; background: #1a1212; border: 1px solid #4a2a2a; border-radius: 8px; padding: 20px; color: var(--bad); overflow: auto; }
+.scene-error pre { white-space: pre-wrap; color: var(--text); }
+aside { border-left: 1px solid var(--line); background: var(--panel); overflow: auto; }
+
+.inspector { padding: 12px 14px; }
+.inspector h3 { margin: 0 0 10px; font-size: 14px; }
+.inspector h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); }
+.row { display: grid; grid-template-columns: 130px 1fr; gap: 8px; align-items: center; margin: 4px 0; }
+.row label { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.value { font-family: ui-monospace, monospace; }
+.buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.hint { color: var(--dim); font-size: 12px; margin: 8px 0; }
+
+footer { min-width: 0; border-top: 1px solid var(--line); background: var(--panel); }
+.zoom { display: flex; gap: 10px; align-items: center; padding: 6px 14px; font-size: 12px; }
+.hint-keys { margin-left: auto; }
+.timeline { overflow-x: auto; overflow-y: hidden; user-select: none; position: relative; }
+.tl-inner { position: relative; height: 150px; }
+.gutter-label { position: sticky; left: 0; width: 84px; height: 100%; display: flex; align-items: center; padding-left: 12px; color: var(--dim); font-size: 11px; background: var(--panel); z-index: 3; border-right: 1px solid var(--line); }
+.ruler { position: relative; height: 26px; border-bottom: 1px solid var(--line); cursor: ew-resize; }
+.tick { position: absolute; top: 18px; width: 1px; height: 8px; background: var(--line); }
+.tick.major { top: 12px; height: 14px; background: #3a3f46; }
+.tick span { position: absolute; left: 4px; top: -12px; font-size: 10px; color: var(--dim); }
+.track { position: relative; border-bottom: 1px solid var(--line); }
+.scenes-track { height: 54px; }
+.beats-track { height: 68px; }
+.scene { position: absolute; top: 7px; height: 40px; background: #2b2420; border: 1px solid #5a4436; border-radius: 6px; overflow: hidden; cursor: grab; z-index: 1; }
+.scene.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.scene.moving { opacity: 0.85; z-index: 4; cursor: grabbing; box-shadow: 0 6px 20px #0008; }
+.scene-lead { position: absolute; left: 0; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, #0000 0 4px, #ffffff0d 4px 8px); }
+.scene-hold { position: absolute; right: 0; top: 0; bottom: 0; background: #00000040; }
+.scene-name { position: relative; padding: 4px 8px; white-space: nowrap; font-weight: 600; }
+.scene-name em { font-style: normal; font-weight: 400; color: var(--dim); margin-left: 6px; }
+.scene-name b { font-weight: 500; font-size: 10px; color: var(--gold); margin-left: 6px; }
+.trim { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; cursor: ew-resize; background: #ffffff10; }
+.trim:hover { background: var(--accent); }
+.drop-mark { position: absolute; top: 2px; bottom: 2px; width: 3px; background: var(--accent); border-radius: 2px; z-index: 5; }
+.beat { position: absolute; display: flex; align-items: center; gap: 4px; transform: translateX(-5px); cursor: ew-resize; z-index: 1; white-space: nowrap; }
+.beat i { width: 10px; height: 10px; background: var(--gold); transform: rotate(45deg); border-radius: 2px; }
+.beat span { font-size: 11px; color: var(--dim); }
+.beat.selected i { background: var(--accent); box-shadow: 0 0 0 2px #d9775755; }
+.beat.selected span { color: var(--text); }
+.playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); pointer-events: none; z-index: 6; }
+.playhead::before { content: ''; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: var(--accent); }

@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "setup": "node scripts/setup.mjs",
     "starter:studio": "remotion studio films/starter/src/index.ts",
-    "starter:render": "remotion render films/starter/src/index.ts Film out/starter.mp4 --gl=angle"
+    "starter:render": "remotion render films/starter/src/index.ts Film out/starter.mp4 --gl=angle",
+    "editor": "vite --config editor/vite.config.ts"
   },
   "dependencies": {
     "@mozilla/readability": "0.6.0",
@@ -29,8 +30,12 @@
     "turndown": "7.2.4"
   },
   "devDependencies": {
+    "@remotion/player": "^4.0.535",
     "@types/react": "19.3.0",
-    "typescript": "6.0.3"
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "6.0.3",
+    "vite": "^8.4.5"
   },
   "repository": {
     "type": "git",

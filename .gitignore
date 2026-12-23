@@ -9,3 +9,6 @@ examples/*/voice/*.wav
 .DS_Store
 pnpm-lock.yaml
 pnpm-workspace.yaml
+
+# film editor: what is selected, for Claude
+.editor/

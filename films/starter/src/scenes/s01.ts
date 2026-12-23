@@ -1,17 +1,17 @@
 // 1. HELLO. "hi." types out on black, then a title rises with its letters drawing together.
 import { SceneDef, WHITE, ease, lerp, sstep, text } from 'papertalk/kit/3d';
-import { cuesOf } from '../timing';
+import { cuesOf, param } from '../timing';
 import { ACCENT, typed } from './common';
 
 const cue = cuesOf('s01');
-const TITLE = 'Made in code';
 
 export const s01: SceneDef = {
   id: 's01',
   key: 3.2,
   paint: ({ c, t }) => {
+    const TITLE = param('s01', 'title', 'Made in code');
     const out = sstep(cue('title') - 0.3, cue('title'), t);
-    typed(c, 'hi.', 960, 560, t, cue('hi'), { size: 96, a: 1 - out, cps: 8 });
+    typed(c, param('s01', 'greeting', 'hi.'), 960, 560, t, cue('hi'), { size: 96, a: 1 - out, cps: 8 });
 
     const k = ease(sstep(cue('title'), cue('title') + 1.2, t));
     if (k <= 0) return;

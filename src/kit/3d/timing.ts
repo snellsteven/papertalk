@@ -28,6 +28,9 @@ export type FilmSpec = {
   review?: Record<string, string[]>;
   /** read by scripts/film.mjs review: [scene, seconds] where a 10 s stretch is re-encoded at 2 Mbit/s */
   x2m?: (string | number)[][];
+  /** per-scene settings a scene reads with T.param(id, key, fallback): on-screen words, colours, speeds.
+   *  They live here, not in the scene code, so the editor's inspector can change them. */
+  params?: Record<string, Record<string, string | number | boolean>>;
 };
 
 export function makeTiming(film: FilmSpec, cuesJson: unknown) {
@@ -79,3 +82,36 @@ export function makeTiming(film: FilmSpec, cuesJson: unknown) {
   };
 }
 export type Timing = ReturnType<typeof makeTiming>;
+
+/** Timing that can be swapped while the page runs, for the editor. The film's timing.ts exports one:
+ *
+ *    export const T = liveTiming(film, cues);   export const cuesOf = T.cuesOf;
+ *
+ *  Scenes keep writing `const cue = cuesOf('s03')` at module level: the cue function reads the current timing
+ *  each time it is called, so after `T.set(film, cues)` every scene follows the new beats with no reload.
+ *  A render (Remotion CLI) never calls set(), so it sees exactly film.json and cues.json. */
+export function liveTiming(film: FilmSpec, cuesJson: unknown) {
+  let spec = film;
+  let cur = makeTiming(film, cuesJson);
+  const listeners = new Set<() => void>();
+  return {
+    current: () => cur,
+    spec: () => spec,
+    set(f: FilmSpec, c: unknown) {
+      spec = f;
+      cur = makeTiming(f, c);
+      listeners.forEach((l) => l());
+    },
+    subscribe(l: () => void) {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    cuesOf: (id: string) => (name: string) => cur.cue(id, name),
+    /** a scene setting from film.json "params", or the fallback when it is not set */
+    param<V extends string | number | boolean>(id: string, key: string, fallback: V): V {
+      const v = spec.params?.[id]?.[key];
+      return (v === undefined ? fallback : v) as V;
+    },
+  };
+}
+export type LiveTiming = ReturnType<typeof liveTiming>;

@@ -1,7 +1,7 @@
 // 2. THE SEA. A WebGL ocean that obeys what is typed: "the sea." -> "make it night." -> "a storm." -> "stop."
 // The shader gets time, night and storm as uniforms; every one is a function of t, so frames stay pure.
 import { SceneDef, drawFrag, ease, sstep, window4 } from 'papertalk/kit/3d';
-import { cuesOf } from '../timing';
+import { cuesOf, param } from '../timing';
 import { typed } from './common';
 
 const cue = cuesOf('s02');
@@ -79,9 +79,16 @@ export const s02: SceneDef = {
     // two lightning flashes at fixed times, so every render is identical
     const f1 = window4(cue('a storm') + 1.3, cue('a storm') + 1.35, cue('a storm') + 1.4, cue('a storm') + 1.7, t);
     const f2 = window4(cue('a storm') + 1.9, cue('a storm') + 1.93, cue('a storm') + 1.97, cue('a storm') + 2.3, t);
-    drawFrag(gl!, 'ocean', FRAG, { R: [1920, 1080], T: t, NIGHT: night, STORM: storm, FLASH: Math.max(f1, f2 * 0.7) });
+    const speed = param('s02', 'waveSpeed', 1);
+    const flash = param('s02', 'lightning', true) ? Math.max(f1, f2 * 0.7) : 0;
+    drawFrag(gl!, 'ocean', FRAG, { R: [1920, 1080], T: t * speed, NIGHT: night, STORM: storm, FLASH: flash });
 
-    const lines: [string, string][] = [['the sea.', 'the sea'], ['make it night.', 'make it night'], ['a storm.', 'a storm'], ['stop.', 'stop']];
+    const lines: [string, string][] = [
+      [param('s02', 'line1', 'the sea.'), 'the sea'],
+      [param('s02', 'line2', 'make it night.'), 'make it night'],
+      [param('s02', 'line3', 'a storm.'), 'a storm'],
+      [param('s02', 'line4', 'stop.'), 'stop'],
+    ];
     // a soft shadow keeps white type readable over a bright sky
     c.shadowColor = 'rgba(0,0,0,0.55)';
     c.shadowBlur = 24;
