@@ -5,6 +5,8 @@
 //   PUT  /api/selection   what is selected and where the playhead is -> <film>/.editor/selection.json,
 //                         so Claude, in the chat beside the editor, knows what "this" means
 //   POST /api/render      render the film to out/<film>.mp4;  GET /api/render: its progress
+//   POST /api/chat        one message to Claude (agent.ts), streamed back as newline-delimited JSON events
+//   GET  /api/chat/status whether a key is set;  POST /api/chat/stop;  POST /api/chat/revert {turnId}
 //
 // Files changed on disk by anyone else (Claude, a text editor) are pushed to the page as "project:changed",
 // instead of Vite's own reload, so the playhead and selection survive.
@@ -16,6 +18,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MODEL, apiKey, chat, revert, stop } from './agent.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -96,6 +99,28 @@ function editorApi(): Plugin {
           if (req.url === '/api/selection' && req.method === 'PUT') {
             writeJson(SEL_JSON, { ...(await body(req) as object), film: FILM, updatedAt: new Date().toISOString() });
             return send(200, { ok: true });
+          }
+          if (req.url === '/api/chat/status' && req.method === 'GET') {
+            return send(200, { ready: !!apiKey(ROOT), model: MODEL });
+          }
+          if (req.url === '/api/chat' && req.method === 'POST') {
+            const b = (await body(req)) as { message?: string; context?: unknown; sessionId?: string };
+            if (!b.message?.trim()) return send(400, { error: 'message is required' });
+            res.statusCode = 200;
+            res.setHeader('content-type', 'application/x-ndjson');
+            res.setHeader('cache-control', 'no-cache');
+            const out = (e: Record<string, unknown>) => res.write(JSON.stringify(e) + '\n');
+            await chat({ root: ROOT, filmDir: FILM_DIR!, film: FILM, message: b.message, context: b.context ?? {}, sessionId: b.sessionId, send: out });
+            return res.end();
+          }
+          if (req.url === '/api/chat/stop' && req.method === 'POST') {
+            stop();
+            return send(200, { ok: true });
+          }
+          if (req.url === '/api/chat/revert' && req.method === 'POST') {
+            const b = (await body(req)) as { turnId?: string };
+            const files = revert(String(b.turnId ?? ''));
+            return send(200, { ok: true, files: files.map((f) => path.relative(ROOT, f)) });
           }
           if (req.url === '/api/render' && req.method === 'POST') {
             if (render.proc && !render.done) return send(409, { error: 'a render is already running' });

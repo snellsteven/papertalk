@@ -23,13 +23,33 @@ FILM=<name> npm run editor     # another film in films/ or examples/ (its timing
 
 - **Everything is two files.** The editor saves every change to the film's `film.json` and `voice/cues.json`.
   Claude edits the same files, or the scene code. An outside edit shows up in the editor at once ("Updated from
-  disk") without losing the playhead or selection. A change to scene code reloads the page and restores both.
+  disk") without losing the playhead or selection. A change to scene code is swapped in live (fast refresh).
 - **"This" has a meaning.** What you select and where the playhead stands is written to
   `<film>/.editor/selection.json` (git-ignored). Select a scene and say "make this darker", or put the playhead on
   a moment and say "start the storm here": Claude reads that file first.
 - **Settings are data.** A scene reads its words, numbers and switches with `param('s02', 'waveSpeed', 1)`; their
   values live in `film.json` under `params`, so they appear in the inspector. Anything still hard-coded in a
   scene can be pulled out the same way.
+
+## Chat with Claude in the editor
+
+The **Chat** tab beside the inspector talks to Claude Code (through the Claude Agent SDK, model Claude Opus 5.5)
+working in this repo. Every message carries what is selected and where the playhead is, so "make this darker"
+or "start the storm here" needs no explaining. Changes appear in the player as Claude saves them; each reply
+lists the files it changed, with a **Revert** button.
+
+Set up once: put your key in `.env` in the papertalk folder (git-ignored), no restart needed:
+
+```
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+Keys come from the Claude Console and are billed per use, separately from a Claude subscription. Each reply
+shows what it cost. Without a key the chat says so and runs nothing.
+
+What the chat may do (`editor/agent.ts`, `guard()`): read files in this repo except `.env` files; change files
+only inside `films/`; run only `npx tsc ...` and `npx remotion still ...`; no web tools, no git. The guard runs
+both as a PreToolUse hook (every call) and as the permission callback.
 
 ## How it is built
 
@@ -40,6 +60,8 @@ editor/
   src/Timeline.tsx    ruler, scenes track, beats track, drags with a draft and one commit
   src/Inspector.tsx   settings of what is selected
   src/App.tsx         player, undo, saving, the selection file, keys, render
+  src/Chat.tsx        the chat panel: streaming replies, tool lines, changed files, revert
+  agent.ts            the chat's backend: one Agent SDK turn per message, the guard, per-turn file snapshots
 ```
 
 The kit gained `liveTiming()` (`src/kit/3d/timing.ts`): timing that can be swapped while the page runs, so a

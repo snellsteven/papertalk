@@ -11,6 +11,7 @@ import { T as FILM_T } from '@film/timing';
 import { Project, Sel, describe } from './model';
 import { Timeline } from './Timeline';
 import { Inspector } from './Inspector';
+import { Chat } from './Chat';
 
 type Loaded = { name: string; dir: string; voice: Record<string, boolean> };
 type Status = 'saved' | 'saving' | 'error' | 'synced';
@@ -27,6 +28,7 @@ export const App: React.FC = () => {
   const [frame, setFrame] = useState<number>(() => Number(localStorage.getItem(LS('frame')) || 0));
   const [playing, setPlaying] = useState(false);
   const [pps, setPps] = useState<number>(() => Number(localStorage.getItem(LS('pps')) || 60));
+  const [tab, setTab] = useState<'inspect' | 'chat'>(() => (localStorage.getItem(LS('tab')) as 'inspect' | 'chat') || 'inspect');
   const [status, setStatus] = useState<Status>('saved');
   const [render, setRender] = useState<{ running: boolean; last: string; ok?: boolean; out?: string } | null>(null);
   const player = useRef<PlayerRef>(null);
@@ -108,14 +110,17 @@ export const App: React.FC = () => {
   }, [load]);
 
   // the stage, rebuilt whenever the film changes; a scene error shows instead of the picture
+  // SCENES is a dependency so that an edit to scene code (by Claude, by hand) swaps in the new scenes
+  // through React fast refresh, keeping the playhead, the selection and the chat.
   const film = useMemo(() => {
     if (!project) return null;
+    FILM_T.set(project.film, project.cues);
     try {
       return { ...makeFilm({ scenes: SCENES, timing: FILM_T.current() }), timing: FILM_T.current(), error: null as string | null };
     } catch (e) {
       return { Stage: null, timing: null, locate: null, error: String((e as Error).message ?? e) } as const;
     }
-  }, [project]);
+  }, [project, SCENES]);
 
   // follow the player
   useEffect(() => {
@@ -228,6 +233,23 @@ export const App: React.FC = () => {
     return () => window.clearInterval(id);
   }, [render?.running]);
 
+  // what Claude is told with every chat message
+  const chatContext = project && film?.timing
+    ? {
+        film: meta?.name,
+        dir: meta?.dir,
+        selected: describe(project, sel),
+        playhead: { frame, filmSeconds: +(frame / film.timing.FPS).toFixed(2), scene: sceneTime?.id, sceneSeconds: sceneTime ? +sceneTime.t.toFixed(2) : null },
+        scenes: project.film.scenes,
+      }
+    : {};
+  const contextLabel = [
+    sel.kind === 'film' ? 'the whole film' : sel.kind === 'scene' ? `scene ${sel.id}` : `${sel.id} · beat "${sel.cue}"`,
+    sceneTime ? `playhead ${sceneTime.id} ${sceneTime.t.toFixed(1)}s` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   if (!project || !meta || !film) return <div className="loading">Loading the film…</div>;
   const T = film.timing;
   const fps = T?.FPS ?? 30;
@@ -290,7 +312,26 @@ export const App: React.FC = () => {
           </div>
         </div>
         <aside>
-          <Inspector project={project} sel={sel} voice={meta.voice} sceneTime={playing ? null : sceneTime} onApply={apply} onSelect={setSel} onSeekScene={seekScene} />
+          <div className="tabs">
+            {(['inspect', 'chat'] as const).map((t) => (
+              <button
+                key={t}
+                className={tab === t ? 'on' : ''}
+                onClick={() => {
+                  setTab(t);
+                  localStorage.setItem(LS('tab'), t);
+                }}
+              >
+                {t === 'inspect' ? 'Inspector' : 'Chat'}
+              </button>
+            ))}
+          </div>
+          <div className="tab-body" style={{ display: tab === 'inspect' ? 'block' : 'none' }}>
+            <Inspector project={project} sel={sel} voice={meta.voice} sceneTime={playing ? null : sceneTime} onApply={apply} onSelect={setSel} onSeekScene={seekScene} />
+          </div>
+          <div className="tab-body chat-tab" style={{ display: tab === 'chat' ? 'flex' : 'none' }}>
+            <Chat context={chatContext} contextLabel={contextLabel} />
+          </div>
         </aside>
       </main>
 
