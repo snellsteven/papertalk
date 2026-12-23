@@ -11,5 +11,5 @@
     "resolveJsonModule": true,
     "paths": { "papertalk/*": ["./src/*"] }
   },
-  "include": ["src", "examples/*/src", "remotion.config.ts"]
+  "include": ["src", "examples/*/src", "films/*/src", "remotion.config.ts"]
 }

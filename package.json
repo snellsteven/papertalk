@@ -2,7 +2,7 @@
   "name": "papertalk",
   "version": "0.1.0",
   "private": true,
-  "description": "Paper, blog post or X post in \u2192 a short explainer video where the picture shows what the voice says.",
+  "description": "Paper, blog post or X post in → a short explainer video where the picture shows what the voice says.",
   "type": "module",
   "scripts": {
     "doctor": "node scripts/doctor.mjs",
@@ -13,7 +13,9 @@
     "mcp": "node mcp/server.mjs",
     "studio": "remotion studio src/index.ts",
     "typecheck": "tsc --noEmit",
-    "setup": "node scripts/setup.mjs"
+    "setup": "node scripts/setup.mjs",
+    "starter:studio": "remotion studio films/starter/src/index.ts",
+    "starter:render": "remotion render films/starter/src/index.ts Film out/starter.mp4 --gl=angle"
   },
   "dependencies": {
     "@mozilla/readability": "0.6.0",

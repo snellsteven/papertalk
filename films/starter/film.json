@@ -1,0 +1,10 @@
+{
+  "fps": 30,
+  "breath": 0.4,
+  "scenes": ["s01", "s02", "s03"],
+  "lead": { "s01": 0.3 },
+  "tail": { "s03": 1.5 },
+  "crossfade": 12,
+  "endFade": 15,
+  "grain": 0.6
+}
